@@ -1,0 +1,295 @@
+{
+  "id": "lendloopRequest1",
+  "name": "LendLoop: Request notification",
+  "nodes": [
+    {
+      "id": "11e4d100-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "11e4d100-aaaa-4000-8000-000000000001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000002",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// HMAC covers the exact bytes Convex sent, so read the raw body.\nconst crypto = require('crypto');\nconst MAX_AGE_SECONDS = 300;\n\nconst headers = $input.first().json.headers;\nconst rawBody = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst received = Buffer.from(String(headers['x-lendloop-signature'] || ''));\n\nconst fresh =\n  /^\\d{1,12}$/.test(timestamp) &&\n  Math.abs(Date.now() / 1000 - Number(timestamp)) <= MAX_AGE_SECONDS;\nconst mac = crypto\n  .createHmac('sha256', $env.LENDLOOP_WEBHOOK_SECRET)\n  .update(timestamp + '.')\n  .update(rawBody)\n  .digest('hex');\nconst expected = Buffer.from('sha256=' + mac);\nconst valid =\n  fresh &&\n  received.length === expected.length &&\n  crypto.timingSafeEqual(received, expected);\n\nif (!valid) {\n  console.warn('[lendloop] rejected an unsigned or stale webhook call');\n  return [{ json: { valid: false } }];\n}\nreturn [{ json: { valid: true, payload: JSON.parse(rawBody.toString('utf8')) } }];"
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000003",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "11e4d100-0000-4000-8000-000000000004",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000005",
+      "name": "Skip duplicates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Static data is only kept for active (production) runs, not manual tests.\nconst store = $getWorkflowStaticData('global');\nstore.sent = store.sent || [];\n\nconst { payload } = $input.first().json;\nreturn [{ json: { isNew: !store.sent.includes(payload.eventId), payload } }];"
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000006",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        140
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000007",
+      "name": "New event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "11e4d100-0000-4000-8000-000000000008",
+              "leftValue": "={{ $json.isNew }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000009",
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "const p = $input.first().json.payload;\nconst dates = p.startDate + ' to ' + p.endDate;\nconst texts = {\n  'loan.requested': p.counterpartName + ' would like to borrow your ' + p.toolName + ' (' + dates + ').',\n  'loan.approved': p.counterpartName + ' approved your request for ' + p.toolName + ' (' + dates + ').',\n  'loan.declined': 'Your request for ' + p.toolName + ' (' + dates + ') was declined.',\n  'loan.returned': p.counterpartName + ' marked ' + p.toolName + ' as returned. Thank you!',\n};\nif (!texts[p.event]) throw new Error('Unknown event type: ' + p.event);\nreturn [{ json: {\n  eventId: p.eventId,\n  to: p.recipient.email,\n  subject: 'LendLoop: ' + p.toolName,\n  text: 'Hi ' + p.recipient.name + ', ' + texts[p.event],\n} }];"
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000010",
+      "name": "Send (mock log)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "// Mock channel: swap this node for Email, Slack or Discord.\nconst message = $input.first().json;\nconst maskedTo = message.to.replace(/^(.).*@/, '$1***@');\nconsole.log('[lendloop] notification to ' + maskedTo + ' (' + message.eventId + ')');\n\n// Remember the event only after the send worked, so a failed send is retried.\n// Static data is only kept for active (production) runs, not manual tests.\nconst store = $getWorkflowStaticData('global');\nstore.sent = store.sent || [];\nstore.sent = [...store.sent, message.eventId].slice(-1000);\nreturn [{ json: { ...message, sentAt: new Date().toISOString() } }];"
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000011",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1540,
+        -200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"result\":\"sent\"}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000012",
+      "name": "Respond 200 (duplicate)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        20
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"result\":\"duplicate\"}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Skip duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip duplicates": {
+      "main": [
+        [
+          {
+            "node": "New event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New event?": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 (duplicate)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Send (mock log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send (mock log)": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors01"
+  },
+  "active": false,
+  "pinData": {}
+}

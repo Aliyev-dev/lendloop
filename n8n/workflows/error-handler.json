@@ -1,0 +1,96 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop: Error handler",
+  "nodes": [
+    {
+      "id": "11e4d100-0000-4000-8000-000000000020",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000021",
+      "name": "Log and sign",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nfunction signedHeaders(rawBody) {\n  const timestamp = Math.floor(Date.now() / 1000).toString();\n  const mac = crypto\n    .createHmac('sha256', $env.LENDLOOP_WEBHOOK_SECRET)\n    .update(timestamp + '.' + rawBody)\n    .digest('hex');\n  return { timestamp, signature: 'sha256=' + mac };\n}\n\nconst { workflow, execution, trigger } = $input.first().json;\nconst report = {\n  // A trigger that fails to start has no execution id.\n  executionId: String(execution?.id ?? 'trigger-' + workflow.id + '-' + Date.now()),\n  workflowName: workflow.name,\n  nodeName: execution?.lastNodeExecuted,\n  message: String((execution ?? trigger)?.error?.message ?? 'Unknown error').slice(0, 500),\n};\nconsole.error('[lendloop] workflow failed: ' + report.workflowName + ', execution ' + report.executionId);\n\nconst rawBody = JSON.stringify(report);\nreturn [{ json: { rawBody, ...signedHeaders(rawBody) } }];"
+      }
+    },
+    {
+      "id": "11e4d100-0000-4000-8000-000000000022",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL }}/n8n/workflow-errors",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log and sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log and sign": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
