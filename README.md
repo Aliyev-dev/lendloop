@@ -6,6 +6,8 @@ LendLoop is a small tool library for neighbours. People list tools, ask to
 borrow them for a date range, and approve or decline requests. n8n sends the
 notifications and the overdue reminders.
 
+![LendLoop home page](docs/home.png)
+
 **Stack:** Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS.
 
 ## Architecture
@@ -34,6 +36,7 @@ Convex (queries, mutations) -- signed POST on status change --> n8n "Request not
 | `convex/http.ts`, `convex/automation.ts` | n8n to Convex |
 | `convex/lib/signing.ts` | HMAC sign and verify |
 | `n8n/workflows/` | The three exported workflows |
+| `app/`, `components/` | Pages and UI |
 | `tests/` | Permission, loan, signature and retry tests |
 
 ## Local setup
@@ -47,8 +50,9 @@ npm install
 npx convex dev
 ```
 
-Keep this running. It creates `.env.local` and pushes the functions. The first
-push stops and asks for `CLERK_JWT_ISSUER_DOMAIN`, which you set in step 2.
+Keep this running and use a second terminal for the next steps. It creates
+`.env.local` and pushes the functions. The first push stops and asks for
+`CLERK_JWT_ISSUER_DOMAIN`, which you set in step 2.
 
 **2. Connect Clerk**
 
@@ -100,10 +104,11 @@ Put the generated value in `n8n/.env` as `LENDLOOP_WEBHOOK_SECRET`, fill in
 
 ```bash
 npx convex env set N8N_WEBHOOK_SECRET THE_SAME_VALUE
-cd n8n && docker compose up -d
+cd n8n
+docker compose up -d
 ```
 
-**5. Import and publish the workflows**
+**5. Import and publish the workflows** (still in `n8n/`)
 
 ```bash
 docker compose exec n8n n8n import:workflow --separate --input=/workflows
@@ -120,10 +125,16 @@ new ids. Then open the settings of the other two workflows and select
 
 **6. Let Convex reach n8n**
 
-A cloud Convex deployment cannot call `localhost`, so open a tunnel:
+A cloud Convex deployment cannot call `localhost`, so open a tunnel and keep it
+running:
 
 ```bash
 cloudflared tunnel --url http://localhost:5678
+```
+
+Then, in the project root:
+
+```bash
 npx convex env set N8N_REQUEST_WEBHOOK_URL https://YOUR-TUNNEL/webhook/lendloop-request
 ```
 
@@ -137,8 +148,10 @@ If Convex runs locally, no tunnel is needed. Use
 
 **Try the overdue reminder:** approve a loan, change its `endDate` to yesterday
 in the Convex dashboard, and run "LendLoop: Overdue reminders" from the n8n
-editor. The mock message appears in `docker compose logs n8n`, and the loan card
+editor. The mock message appears in `docker compose logs n8n` (run it in `n8n/`), and the loan card
 shows "Reminder sent just now".
+
+To stop n8n, run `docker compose stop` in `n8n/`.
 
 ## Environment variables
 
