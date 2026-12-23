@@ -6,6 +6,12 @@ LendLoop is a small tool library for neighbours. People list tools, ask to
 borrow them for a date range, and approve or decline requests. n8n sends the
 notifications and the overdue reminders.
 
+**Live demo:** https://lendloop-delta-eight.vercel.app
+
+The demo uses Clerk development keys, so the sign-in page says "Development
+mode". Notifications are mock messages in the n8n log, and they are sent only
+while my local n8n and its tunnel are running.
+
 ![LendLoop home page](docs/home.png)
 
 **Stack:** Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS.
@@ -36,6 +42,7 @@ Convex (queries, mutations) -- signed POST on status change --> n8n "Request not
 | `convex/http.ts`, `convex/automation.ts` | n8n to Convex |
 | `convex/lib/signing.ts` | HMAC sign and verify |
 | `n8n/workflows/` | The three exported workflows |
+| `n8n/webhook-gate.mjs` | Lets only the webhook through the public tunnel |
 | `app/`, `components/` | Pages and UI |
 | `tests/` | Permission, loan, signature and retry tests |
 
@@ -125,22 +132,30 @@ new ids. Then open the settings of the other two workflows and select
 
 **6. Let Convex reach n8n**
 
-A cloud Convex deployment cannot call `localhost`, so open a tunnel and keep it
-running:
+A cloud Convex deployment cannot call `localhost`, so it needs a tunnel. Do not
+point the tunnel at n8n itself, because that would put the n8n login page on the
+internet. Start the gate in the project root. It forwards only
+`POST /webhook/lendloop-request` and answers 404 to everything else:
 
 ```bash
-cloudflared tunnel --url http://localhost:5678
+node n8n/webhook-gate.mjs
 ```
 
-Then, in the project root:
+In another terminal, open the tunnel to the gate:
+
+```bash
+cloudflared tunnel --url http://localhost:5679
+```
+
+Keep both running. Then, in the project root:
 
 ```bash
 npx convex env set N8N_REQUEST_WEBHOOK_URL https://YOUR-TUNNEL/webhook/lendloop-request
 ```
 
-Set `PUBLIC_N8N_URL` in `n8n/.env` to the tunnel address too. The tunnel also
-exposes the n8n login page, so create the owner account first and close the
-tunnel when you finish.
+Set `PUBLIC_N8N_URL` in `n8n/.env` to the tunnel address too, and run
+`docker compose up -d` in `n8n/` again. This kind of tunnel gets a new address
+each time it starts, so update both values after a restart.
 
 If Convex runs locally, no tunnel is needed. Use
 `http://localhost:5678/webhook/lendloop-request` here and
@@ -153,13 +168,28 @@ shows "Reminder sent just now".
 
 To stop n8n, run `docker compose stop` in `n8n/`.
 
+## Deployment
+
+The demo runs on Vercel with a Convex production deployment. Vercel builds
+`main` with this command, which builds the app against that deployment and then
+pushes the Convex functions:
+
+```bash
+npx convex deploy --cmd 'npm run build'
+```
+
+Vercel needs `CONVEX_DEPLOY_KEY` and the two Clerk keys. The variables marked
+"Convex" below are set on the production deployment with
+`npx convex env set --prod`.
+
 ## Environment variables
 
 | Name | Where | Purpose |
 | --- | --- | --- |
 | `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL` | `.env.local` | Written by `npx convex dev` |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local` | Clerk in the browser |
-| `CLERK_SECRET_KEY` | `.env.local` | Clerk on the server |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `.env.local`, Vercel | Clerk in the browser |
+| `CLERK_SECRET_KEY` | `.env.local`, Vercel | Clerk on the server |
+| `CONVEX_DEPLOY_KEY` | Vercel | Lets the build push to Convex production |
 | `CLERK_JWT_ISSUER_DOMAIN` | Convex | Whose tokens Convex accepts |
 | `N8N_REQUEST_WEBHOOK_URL` | Convex | The n8n notification webhook |
 | `N8N_WEBHOOK_SECRET` | Convex | Shared HMAC secret |
@@ -182,6 +212,8 @@ To stop n8n, run `docker compose stop` in `n8n/`.
   rejected, and signatures are compared in constant time.
 - **Rejections say only "unauthorized".** The reason goes to the server log. If
   the secret is missing, Convex rejects everything.
+- **The n8n editor is not public.** The tunnel ends at a small gate that forwards
+  only the signed webhook.
 - **Secrets stay in environment variables.** The workflow files contain only
   `$env` expressions.
 - **Input is validated on the server**, including HTTP bodies from n8n.
@@ -236,7 +268,8 @@ message and saving its id, that message can be sent twice.
 - Separate secrets for each direction, the request path inside the signature,
   and support for two active secrets so they can be rotated.
 - A real email provider with SPF and DKIM, and an opt-out.
-- n8n on Postgres with external task runners, and its editor off the internet.
+- n8n on its own server with a fixed address, Postgres and external task runners,
+  instead of a laptop and a temporary tunnel.
 - A Content-Security-Policy adjusted for Clerk.
 - Dates in each user's time zone.
 - An audit log for admin actions, and a retention period for old loans.
