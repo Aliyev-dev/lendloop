@@ -180,9 +180,9 @@ describe("request notifications", () => {
 
   test("signed, minimal, sent to the lender and then to the borrower", async () => {
     const s = await setup();
-    const fetchMock = vi.fn(
-      async (_url: string, _init: RequestInit) => new Response("{}"),
-    );
+    const fetchMock = vi.fn<
+      (url: string, init: RequestInit) => Promise<Response>
+    >(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetchMock);
     const loanId = await requestLoan(s);
     await flush(s);
