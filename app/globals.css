@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-ground: #edf1ee;
+  --color-card: #ffffff;
+  --color-ink: #15231c;
+  --color-muted: #55655c;
+  --color-line: #cdd7d0;
+  --color-brand: #1d5b3e;
+  --color-brand-dark: #14432d;
+  --color-tape: #ffc62b;
+  --color-danger: #b3261e;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ground);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-tape);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand hover:bg-brand-dark text-white;
+  }
+  .btn-secondary {
+    @apply border-line bg-card hover:border-ink border;
+  }
+  .btn-danger {
+    @apply border-line bg-card text-danger hover:border-danger border;
+  }
+  .field {
+    @apply border-line bg-card min-h-10 w-full rounded-md border px-3 py-2 text-sm;
+  }
+  .card {
+    @apply border-line bg-card rounded-lg border p-5;
+  }
 }

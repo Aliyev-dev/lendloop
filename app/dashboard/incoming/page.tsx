@@ -1,0 +1,76 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { LoanCard, type Loan } from "@/components/loan-card";
+import { Empty, ErrorText, Loading, PageHeader } from "@/components/ui";
+import { useAction } from "@/lib/use-action";
+
+export default function IncomingPage() {
+  const loans = useQuery(api.loans.incoming);
+  return (
+    <>
+      <PageHeader title="Incoming requests" />
+      {loans === undefined ? (
+        <Loading />
+      ) : loans.length === 0 ? (
+        <Empty>No one has asked for your tools yet.</Empty>
+      ) : (
+        <ul className="space-y-4">
+          {loans.map((loan) => (
+            <LoanCard
+              key={loan._id}
+              loan={loan}
+              people={`Requested by ${loan.borrowerName}`}
+            >
+              <LenderActions loan={loan} />
+            </LoanCard>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function LenderActions({ loan }: { loan: Loan }) {
+  const approve = useMutation(api.loans.approve);
+  const decline = useMutation(api.loans.decline);
+  const markReturned = useMutation(api.loans.markReturned);
+  const { pending, error, run } = useAction();
+  const args = { loanId: loan._id };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {loan.status === "pending" && (
+          <>
+            <button
+              className="btn btn-primary"
+              disabled={pending}
+              onClick={() => run(() => approve(args))}
+            >
+              Approve
+            </button>
+            <button
+              className="btn btn-secondary"
+              disabled={pending}
+              onClick={() => run(() => decline(args))}
+            >
+              Decline
+            </button>
+          </>
+        )}
+        {loan.status === "approved" && (
+          <button
+            className="btn btn-primary"
+            disabled={pending}
+            onClick={() => run(() => markReturned(args))}
+          >
+            Mark returned
+          </button>
+        )}
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
