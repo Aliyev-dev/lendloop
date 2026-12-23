@@ -1,26 +1,59 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* One accent (brand). Everything else is a neutral gray. */
+@theme {
+  --color-canvas: #f7f7f8;
+  --color-surface: #ffffff;
+  --color-sunken: #f0f0f2;
+  --color-line: #e4e4e8;
+  --color-field: #8b8d96;
+  --color-ink: #17181c;
+  --color-muted: #5c5f69;
+  --color-brand: #0b6b50;
+  --color-brand-strong: #08513d;
+  --color-brand-soft: #e6f1ed;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card:
+    0 0 0 1px rgb(23 24 28 / 0.05), 0 1px 2px rgb(23 24 28 / 0.04),
+    0 6px 20px rgb(23 24 28 / 0.05);
+  --shadow-dialog:
+    0 0 0 1px rgb(23 24 28 / 0.06), 0 24px 64px rgb(23 24 28 / 0.2);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply rounded-control inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand hover:bg-brand-strong text-white;
+  }
+  .btn-secondary {
+    @apply bg-surface border-line hover:bg-sunken border;
+  }
+  .field {
+    @apply rounded-control border-field bg-surface min-h-10 w-full border px-3 py-2 text-base font-normal sm:text-sm;
+  }
+  /* Browsers add their own inner spacing to selects. */
+  select.field {
+    @apply px-2;
+  }
+  .card {
+    @apply rounded-card bg-surface shadow-card p-6;
+  }
 }
