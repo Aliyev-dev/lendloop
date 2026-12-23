@@ -4,7 +4,14 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import { LoanCard } from "@/components/loan-card";
-import { Badge, Empty, ErrorText, Loading, PageHeader } from "@/components/ui";
+import {
+  Badge,
+  Empty,
+  ErrorText,
+  Loading,
+  PageHeader,
+  TrustedLender,
+} from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { useNow } from "@/lib/use-now";
@@ -13,11 +20,14 @@ export default function AdminPage() {
   const me = useQuery(api.users.me);
   if (me === undefined) return <Loading />;
   // Only avoids a crash screen. The queries below reject non-admins anyway.
-  if (me?.role !== "admin") return <Empty>This page is for admins.</Empty>;
+  if (me?.role !== "admin") return <Empty title="This page is for admins" />;
   return (
     <>
-      <PageHeader title="Admin" />
-      <div className="space-y-10">
+      <PageHeader
+        title="Admin"
+        description="Failed automation, people and every loan."
+      />
+      <div className="space-y-14">
         <WorkflowErrors />
         <Lenders />
         <AllLoans />
@@ -35,7 +45,7 @@ function Section({
 }) {
   return (
     <section>
-      <h2 className="mb-3 text-xl font-bold">{title}</h2>
+      <h2 className="mb-5 text-xl font-semibold tracking-tight">{title}</h2>
       {children}
     </section>
   );
@@ -49,17 +59,17 @@ function WorkflowErrors() {
       {errors === undefined ? (
         <Loading />
       ) : errors.length === 0 ? (
-        <Empty>No failed runs.</Empty>
+        <Empty title="No failed runs" />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-5">
           {errors.map((error) => (
             <li key={error._id} className="card text-sm">
               <p className="font-semibold">
                 {error.workflowName}
                 {error.nodeName && `, node "${error.nodeName}"`}
               </p>
-              <p className="text-danger break-words">{error.message}</p>
-              <p className="text-muted">
+              <p className="mt-1 break-words">{error.message}</p>
+              <p className="text-muted mt-3 text-xs">
                 Execution {error.executionId}, {timeAgo(error.occurredAt, now)}
               </p>
             </li>
@@ -77,7 +87,7 @@ function Lenders() {
       {users === undefined ? (
         <Loading />
       ) : (
-        <ul className="card divide-line divide-y py-1">
+        <ul className="card divide-line divide-y py-2">
           {users.map((user) => (
             <UserRow key={user._id} user={user} />
           ))}
@@ -93,12 +103,13 @@ function UserRow({ user }: { user: User }) {
   const setTrusted = useMutation(api.users.setTrustedLender);
   const { pending, error, run } = useAction();
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+    <li className="flex flex-wrap items-center justify-between gap-4 py-4">
       <div className="min-w-0">
-        <p className="font-medium">
-          {user.name} {user.role === "admin" && <Badge tone="gray">Admin</Badge>}{" "}
-          {user.trustedLender && <Badge tone="yellow">Trusted Lender</Badge>}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3">
+          <p className="font-medium">{user.name}</p>
+          {user.role === "admin" && <Badge tone="neutral">Admin</Badge>}
+          {user.trustedLender && <TrustedLender />}
+        </div>
         <p className="text-muted text-sm break-all">{user.email}</p>
         <ErrorText>{error}</ErrorText>
       </div>
@@ -124,9 +135,9 @@ function AllLoans() {
       {loans === undefined ? (
         <Loading />
       ) : loans.length === 0 ? (
-        <Empty>No loans yet.</Empty>
+        <Empty title="No loans yet" />
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-5">
           {loans.map((loan) => (
             <LoanCard
               key={loan._id}

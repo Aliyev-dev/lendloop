@@ -10,13 +10,18 @@ export default function IncomingPage() {
   const loans = useQuery(api.loans.incoming);
   return (
     <>
-      <PageHeader title="Incoming requests" />
+      <PageHeader
+        title="Incoming requests"
+        description="Neighbours who want to borrow your tools."
+      />
       {loans === undefined ? (
         <Loading />
       ) : loans.length === 0 ? (
-        <Empty>No one has asked for your tools yet.</Empty>
+        <Empty title="No requests for your tools">
+          New requests appear here as soon as someone sends one.
+        </Empty>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-5">
           {loans.map((loan) => (
             <LoanCard
               key={loan._id}
@@ -45,18 +50,18 @@ function LenderActions({ loan }: { loan: Loan }) {
         {loan.status === "pending" && (
           <>
             <button
-              className="btn btn-primary"
-              disabled={pending}
-              onClick={() => run(() => approve(args))}
-            >
-              Approve
-            </button>
-            <button
               className="btn btn-secondary"
               disabled={pending}
               onClick={() => run(() => decline(args))}
             >
               Decline
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={pending}
+              onClick={() => run(() => approve(args))}
+            >
+              Approve
             </button>
           </>
         )}

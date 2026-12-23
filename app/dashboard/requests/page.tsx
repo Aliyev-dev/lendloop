@@ -9,13 +9,18 @@ export default function RequestsPage() {
   const loans = useQuery(api.loans.myRequests);
   return (
     <>
-      <PageHeader title="My requests" />
+      <PageHeader
+        title="My requests"
+        description="Tools you asked to borrow, and where each request stands."
+      />
       {loans === undefined ? (
         <Loading />
       ) : loans.length === 0 ? (
-        <Empty>You have not asked to borrow anything yet.</Empty>
+        <Empty title="No requests yet">
+          Find something under All tools and pick your dates.
+        </Empty>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-5">
           {loans.map((loan) => (
             <LoanCard
               key={loan._id}

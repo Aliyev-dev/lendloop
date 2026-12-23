@@ -46,7 +46,7 @@ export function ToolForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-5">
       <Field label="Name">
         <input
           className="field"
@@ -95,12 +95,12 @@ export function ToolForm({
         />
       </Field>
       <ErrorText>{error}</ErrorText>
-      <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={pending}>
-          {submitLabel}
-        </button>
+      <div className="flex justify-end gap-3">
         <button type="button" className="btn btn-secondary" onClick={onClose}>
           Cancel
+        </button>
+        <button className="btn btn-primary" disabled={pending}>
+          {submitLabel}
         </button>
       </div>
     </form>

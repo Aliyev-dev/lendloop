@@ -28,8 +28,8 @@ export function RequestForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+    <form onSubmit={submit} className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="From">
           <input
             type="date"
@@ -52,12 +52,12 @@ export function RequestForm({
         </Field>
       </div>
       <ErrorText>{error}</ErrorText>
-      <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={pending}>
-          Send request
-        </button>
+      <div className="flex justify-end gap-3">
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
           Cancel
+        </button>
+        <button className="btn btn-primary" disabled={pending}>
+          Send request
         </button>
       </div>
     </form>
