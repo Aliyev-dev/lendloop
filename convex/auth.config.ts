@@ -1,7 +1,7 @@
 import type { AuthConfig } from "convex/server";
 
-// Clerk issues the JWT, Convex verifies it. The issuer URL comes from the
-// "convex" JWT template in the Clerk dashboard.
+// Clerk issues the JWT, Convex verifies it. The issuer is the Frontend API URL
+// that Clerk shows after its Convex integration is activated.
 export default {
   providers: [
     {

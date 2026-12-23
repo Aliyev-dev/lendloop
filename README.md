@@ -52,8 +52,22 @@ push stops and asks for `CLERK_JWT_ISSUER_DOMAIN`, which you set in step 2.
 
 **2. Connect Clerk**
 
-In the Clerk dashboard, create an application, then add the **Convex** JWT
-template (the name must stay `convex`). Copy its Issuer URL:
+In the Clerk dashboard, create an application and
+[activate the Convex integration](https://dashboard.clerk.com/apps/setup/convex).
+
+Then open **Sessions** and add `name` and `email` under **Claims**. Without
+them, sign-in works but the dashboard says "Your account needs an email
+address". Keep the `aud` line:
+
+```json
+{
+  "aud": "convex",
+  "name": "{{user.full_name}}",
+  "email": "{{user.primary_email_address}}"
+}
+```
+
+Give Convex the Frontend API URL that Clerk shows:
 
 ```bash
 npx convex env set CLERK_JWT_ISSUER_DOMAIN https://YOUR-APP.clerk.accounts.dev
