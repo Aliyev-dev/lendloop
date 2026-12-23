@@ -40,7 +40,7 @@ export function DeleteToolButton({
                 className="btn btn-secondary"
                 onClick={() => setConfirming(false)}
               >
-                Keep listing
+                Cancel
               </button>
               <button
                 className="btn btn-primary"

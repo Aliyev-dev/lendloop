@@ -62,6 +62,8 @@ export async function toLoanView(ctx: Ctx, loan: Doc<"loans">) {
     activity: events.map((event) => ({
       _id: event._id,
       kind: event.kind,
+      // The key ends with the loan status, or with the date for a reminder.
+      about: event.idempotencyKey.split(":")[2],
       status: event.status,
       updatedAt: event.updatedAt,
     })),

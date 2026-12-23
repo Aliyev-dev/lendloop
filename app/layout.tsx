@@ -10,7 +10,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "LendLoop",
+  title: { default: "LendLoop", template: "%s | LendLoop" },
   description: "Borrow what you need. Lend what you don't.",
 };
 

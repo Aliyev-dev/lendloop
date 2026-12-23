@@ -23,7 +23,7 @@ export const request = mutation({
   handler: async (ctx, { toolId, startDate, endDate }) => {
     const me = await requireUser(ctx);
     if (!isIsoDate(startDate) || !isIsoDate(endDate)) {
-      throw new ConvexError("Please pick valid dates.");
+      throw new ConvexError("Choose valid dates.");
     }
     if (startDate < todayUtc()) {
       throw new ConvexError("The start date cannot be in the past.");
@@ -46,7 +46,7 @@ export const request = mutation({
       throw new ConvexError("You already have a pending request for this tool.");
     }
     if (await overlapsApprovedLoan(ctx, toolId, startDate, endDate)) {
-      throw new ConvexError("The tool is already booked for those dates.");
+      throw new ConvexError("This tool is already booked for those dates. Choose other dates.");
     }
 
     const loanId = await ctx.db.insert("loans", {

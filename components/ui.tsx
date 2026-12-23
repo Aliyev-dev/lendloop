@@ -22,9 +22,10 @@ export function PageHeader({
   );
 }
 
-export function Loading() {
+/** Pass the layout of the real list, so nothing jumps when it arrives. */
+export function Loading({ className = "space-y-5" }: { className?: string }) {
   return (
-    <div role="status" className="space-y-4">
+    <div role="status" className={className}>
       <span className="sr-only">Loading</span>
       {[0, 1].map((row) => (
         <div key={row} className="card h-28 motion-safe:animate-pulse">
@@ -33,6 +34,22 @@ export function Loading() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Placeholder for a whole dashboard page, including its header. */
+export function PageLoading() {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="mb-8 py-1 motion-safe:animate-pulse"
+      >
+        <div className="bg-line h-8 w-48 rounded" />
+        <div className="bg-line mt-3 h-4 w-64 rounded" />
+      </div>
+      <Loading />
+    </>
   );
 }
 

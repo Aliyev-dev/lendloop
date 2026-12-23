@@ -7,6 +7,7 @@ import {
   type Category,
   type Condition,
 } from "@/convex/validators";
+import { sentenceCase } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { ErrorText, Field } from "./ui";
 
@@ -67,7 +68,9 @@ export function ToolForm({
             }
           >
             {CATEGORIES.map((name) => (
-              <option key={name}>{name}</option>
+              <option key={name} value={name}>
+                {sentenceCase(name)}
+              </option>
             ))}
           </select>
         </Field>
@@ -80,7 +83,9 @@ export function ToolForm({
             }
           >
             {CONDITIONS.map((name) => (
-              <option key={name}>{name}</option>
+              <option key={name} value={name}>
+                {sentenceCase(name)}
+              </option>
             ))}
           </select>
         </Field>

@@ -26,3 +26,6 @@ export function timeAgo(timestamp: number, now: number): string {
   if (hours < 24) return relative.format(-hours, "hour");
   return relative.format(-Math.floor(hours / 24), "day");
 }
+
+export const sentenceCase = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);

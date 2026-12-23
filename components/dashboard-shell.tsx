@@ -17,7 +17,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import { useAction } from "@/lib/use-action";
 import { Logo } from "./logo";
-import { ErrorText, Loading, TrustedLender } from "./ui";
+import { ErrorText, PageLoading, TrustedLender } from "./ui";
 
 const LINKS = [
   { href: "/dashboard", label: "All tools", icon: LayoutGrid },
@@ -117,7 +117,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               Could not connect your account. Reload the page or sign in again.
             </ErrorText>
           ) : (
-            <Loading />
+            <PageLoading />
           )}
         </div>
       </main>

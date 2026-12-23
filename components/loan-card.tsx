@@ -43,14 +43,27 @@ export function LoanCard({
   );
 }
 
+const NOTICES: Record<string, string> = {
+  pending: "Request notice",
+  approved: "Approval notice",
+  declined: "Decline notice",
+  returned: "Return notice",
+};
+
 function Activity({ events }: { events: Loan["activity"] }) {
   const now = useNow();
   if (events.length === 0) return null;
   return (
     <ul className="space-y-1 text-xs" aria-label="Recent automation activity">
       {events.map((event) => {
-        const what = event.kind === "reminder" ? "Reminder" : "Notification";
-        const state = event.status === "pending" ? "sending" : event.status;
+        const what =
+          event.kind === "reminder"
+            ? "Reminder"
+            : (NOTICES[event.about] ?? "Notification");
+        const state =
+          event.status === "pending"
+            ? "is being sent"
+            : `${event.status} ${timeAgo(event.updatedAt, now)}`;
         const failed = event.status === "failed";
         const Icon = failed ? CircleAlert : Bell;
         return (
@@ -61,7 +74,7 @@ function Activity({ events }: { events: Loan["activity"] }) {
             }`}
           >
             <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-            {what} {state} {timeAgo(event.updatedAt, now)}
+            {what} {state}
           </li>
         );
       })}
