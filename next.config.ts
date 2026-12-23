@@ -14,6 +14,7 @@ const securityHeaders = [
 // Convex subscriptions in the browser, so there is nothing to cache on the server.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false, // hides the Next.js button in development
   turbopack: {
     rules: {
       "*.css": {
