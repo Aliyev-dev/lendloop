@@ -15,6 +15,7 @@ import type * as lib_dates from "../lib/dates.js";
 import type * as lib_loans from "../lib/loans.js";
 import type * as lib_signing from "../lib/signing.js";
 import type * as loans from "../loans.js";
+import type * as mcp from "../mcp.js";
 import type * as notifications from "../notifications.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   "lib/loans": typeof lib_loans;
   "lib/signing": typeof lib_signing;
   loans: typeof loans;
+  mcp: typeof mcp;
   notifications: typeof notifications;
   tools: typeof tools;
   users: typeof users;

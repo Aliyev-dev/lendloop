@@ -14,6 +14,9 @@ while my local n8n and its tunnel are running.
 
 ![LendLoop home page](docs/home.png)
 
+It also has an [MCP connector](#ai-connector-mcp), so an AI assistant such as
+Claude or ChatGPT can search tools and send borrow requests for a signed-in user.
+
 **Stack:** Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS.
 
 ## Architecture
@@ -27,6 +30,8 @@ Convex (queries, mutations) -- signed POST on status change --> n8n "Request not
    |-- signed GET  /n8n/overdue-loans ---- n8n "Overdue reminders" (daily, 09:00)
    |-- signed POST /n8n/reminders -------- n8n "Overdue reminders"
    |-- signed POST /n8n/workflow-errors -- n8n "Error handler"
+   |
+   |-- signed POST /mcp-bridge -- Next.js /mcp <-- OAuth token -- Claude, ChatGPT
 ```
 
 - **Next.js** is only the UI. It holds no business rules.
@@ -40,6 +45,8 @@ Convex (queries, mutations) -- signed POST on status change --> n8n "Request not
 | `convex/tools.ts`, `convex/loans.ts`, `convex/users.ts` | Public functions |
 | `convex/notifications.ts` | Convex to n8n, with retries |
 | `convex/http.ts`, `convex/automation.ts` | n8n to Convex |
+| `convex/mcp.ts` | What the AI connector may do |
+| `app/mcp/route.ts`, `lib/mcp*.ts` | The MCP server and its call to Convex |
 | `convex/lib/signing.ts` | HMAC sign and verify |
 | `n8n/workflows/` | The three exported workflows |
 | `n8n/webhook-gate.mjs` | Lets only the webhook through the public tunnel |
@@ -168,6 +175,42 @@ shows "Reminder sent just now".
 
 To stop n8n, run `docker compose stop` in `n8n/`.
 
+## AI connector (MCP)
+
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server.
+The user signs in with Clerk OAuth, and the assistant gets three tools:
+
+| Tool | What it does |
+| --- | --- |
+| `search_tools` | Finds tools by words, category and availability |
+| `request_tool` | Asks the owner to lend a tool for a date range |
+| `my_requests` | Lists the user's own requests and their status |
+
+Approving, editing and admin work are left out on purpose. The owner still
+decides on the website.
+
+1. The assistant calls `/mcp` and gets a 401 that points to Clerk.
+2. The user signs in and approves access. Clerk issues a token for this URL only.
+3. Next.js verifies the token and reads the user id from it.
+4. Next.js sends the action to Convex, signed with `MCP_BRIDGE_SECRET`.
+5. Convex checks the signature, finds the user and applies the same rules as the
+   website. The code is shared, so the two cannot drift apart.
+
+The OAuth token never reaches Convex. If Convex accepted it directly, an
+assistant could call every function the user can, including `approve`.
+
+**Set it up**
+
+```bash
+openssl rand -hex 32
+npx convex env set MCP_BRIDGE_SECRET THE_VALUE
+```
+
+Add the same `MCP_BRIDGE_SECRET` to `.env.local`, together with
+`MCP_RESOURCE_URL=http://localhost:3000/mcp`. Then add that URL in the Clerk
+dashboard under **Agents > MCP servers**. Every user must sign in on the website
+once before connecting, because that creates their LendLoop account.
+
 ## Deployment
 
 The demo runs on Vercel with a Convex production deployment. Vercel builds
@@ -178,7 +221,8 @@ pushes the Convex functions:
 npx convex deploy --cmd 'npm run build'
 ```
 
-Vercel needs `CONVEX_DEPLOY_KEY` and the two Clerk keys. The variables marked
+Vercel needs `CONVEX_DEPLOY_KEY`, the two Clerk keys, `MCP_RESOURCE_URL` and
+`MCP_BRIDGE_SECRET`. The build stops if `MCP_RESOURCE_URL` is missing. The variables marked
 "Convex" below are set on the production deployment with
 `npx convex env set --prod`.
 
@@ -191,6 +235,8 @@ Vercel needs `CONVEX_DEPLOY_KEY` and the two Clerk keys. The variables marked
 | `CLERK_SECRET_KEY` | `.env.local`, Vercel | Clerk on the server |
 | `CONVEX_DEPLOY_KEY` | Vercel | Lets the build push to Convex production |
 | `CLERK_JWT_ISSUER_DOMAIN` | Convex | Whose tokens Convex accepts |
+| `MCP_RESOURCE_URL` | `.env.local`, Vercel | Exact public URL of `/mcp`; tokens must be issued for it |
+| `MCP_BRIDGE_SECRET` | `.env.local`, Vercel, Convex | Signs calls from `/mcp` to Convex |
 | `N8N_REQUEST_WEBHOOK_URL` | Convex | The n8n notification webhook |
 | `N8N_WEBHOOK_SECRET` | Convex | Shared HMAC secret |
 | `LENDLOOP_WEBHOOK_SECRET` | `n8n/.env` | The same secret, on the n8n side |
@@ -206,6 +252,8 @@ Vercel needs `CONVEX_DEPLOY_KEY` and the two Clerk keys. The variables marked
 - **The client never sends a role.** Roles are stored in Convex and changed by
   an internal function that browsers cannot call.
 - **Ids cannot be probed.** "Missing" and "not yours" return the same error.
+- **The AI connector can do three things only.** It has its own secret, so n8n
+  cannot act as a user.
 - **Webhooks are signed in both directions** with HMAC-SHA256 over
   `timestamp + "." + rawBody`. The raw body is signed because parsing and
   re-serialising JSON can change its bytes. Requests older than 5 minutes are
