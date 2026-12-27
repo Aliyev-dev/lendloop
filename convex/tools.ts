@@ -1,10 +1,15 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { requireUser } from "./lib/auth";
 import { currentLoan, hasApprovedLoan } from "./lib/loans";
 import { queueRequestNotification } from "./notifications";
-import { categoryValidator, conditionValidator } from "./validators";
+import { categoryValidator, conditionValidator, type Category } from "./validators";
 
 const LIST_LIMIT = 200;
 
@@ -52,38 +57,45 @@ export const listPublic = query({
   },
 });
 
+/** Every tool, as a signed-in user may see it. Shared by the UI and the MCP connector. */
+export async function listToolsFor(
+  ctx: QueryCtx,
+  me: Doc<"users">,
+  category?: Category,
+) {
+  const tools = category
+    ? await ctx.db
+        .query("tools")
+        .withIndex("by_category", (q) => q.eq("category", category))
+        .order("desc")
+        .take(LIST_LIMIT)
+    : await ctx.db.query("tools").order("desc").take(LIST_LIMIT);
+
+  return await Promise.all(
+    tools.map(async (tool) => {
+      const [owner, loan] = await Promise.all([
+        ctx.db.get(tool.ownerId),
+        currentLoan(ctx, tool._id),
+      ]);
+      return {
+        _id: tool._id,
+        name: tool.name,
+        category: tool.category,
+        condition: tool.condition,
+        description: tool.description,
+        ownerName: owner?.name ?? "Unknown",
+        ownerTrusted: owner?.trustedLender ?? false,
+        isMine: tool.ownerId === me._id,
+        available: loan === null,
+      };
+    }),
+  );
+}
+
 export const list = query({
   args: { category: v.optional(categoryValidator) },
-  handler: async (ctx, { category }) => {
-    const me = await requireUser(ctx);
-    const tools = category
-      ? await ctx.db
-          .query("tools")
-          .withIndex("by_category", (q) => q.eq("category", category))
-          .order("desc")
-          .take(LIST_LIMIT)
-      : await ctx.db.query("tools").order("desc").take(LIST_LIMIT);
-
-    return await Promise.all(
-      tools.map(async (tool) => {
-        const [owner, loan] = await Promise.all([
-          ctx.db.get(tool.ownerId),
-          currentLoan(ctx, tool._id),
-        ]);
-        return {
-          _id: tool._id,
-          name: tool.name,
-          category: tool.category,
-          condition: tool.condition,
-          description: tool.description,
-          ownerName: owner?.name ?? "Unknown",
-          ownerTrusted: owner?.trustedLender ?? false,
-          isMine: tool.ownerId === me._id,
-          available: loan === null,
-        };
-      }),
-    );
-  },
+  handler: async (ctx, { category }) =>
+    await listToolsFor(ctx, await requireUser(ctx), category),
 });
 
 export const mine = query({
